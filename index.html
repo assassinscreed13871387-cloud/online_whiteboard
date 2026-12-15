@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تخته کلاس آنلاین</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#eef1f6;color:#202938}
+header{background:#202b3c;color:white;padding:16px;text-align:center}
+.toolbar{display:flex;flex-wrap:wrap;gap:9px;padding:12px;background:white;align-items:center}
+button,select,input{padding:9px;border:1px solid #ccd3df;border-radius:8px;background:white}
+button{cursor:pointer}
+button.active{background:#dce9ff;border-color:#5489d8}
+.workspace{padding:12px}
+#boards{display:flex;gap:8px;overflow:auto;padding:8px 0}
+.board-tab{white-space:nowrap}
+#boardWrap{background:white;border:2px solid #ccd3df;border-radius:10px;overflow:auto}
+canvas{display:block;background:white;touch-action:none}
+label{font-size:13px}
+input[type=color]{padding:2px;width:42px;height:36px}
+input[type=range]{width:100px;vertical-align:middle}
+@media(max-width:600px){
+.toolbar{gap:7px}
+.toolbar button{font-size:12px}
+.workspace{padding:7px}
+}
+</style>
+</head>
+<body>
+<header>
+<h2>تخته کلاس آنلاین</h2>
+<div>نسخه اولیه تخته هوشمند</div>
+</header>
+
+<div class="toolbar">
+<button id="pen" class="active">✏️ قلم</button>
+<button id="eraser">پاک‌کن</button>
+<label>رنگ <input type="color" id="color" value="#172033"></label>
+<label>ضخامت <input type="range" id="size" min="1" max="40" value="4"><span id="sizeValue">4</span></label>
+<button id="clear">پاک کردن تخته</button>
+</div>
+
+<div class="workspace">
+<div class="toolbar">
+<label>عرض تخته <input id="width" type="number" value="1200" min="300" max="3000"></label>
+<label>ارتفاع تخته <input id="height" type="number" value="700" min="300" max="2000"></label>
+<button id="resize">اعمال اندازه</button>
+<button id="addBoard">＋ تخته جدید</button>
+</div>
+
+<div id="boards"></div>
+<div id="boardWrap">
+<canvas id="canvas" width="1200" height="700"></canvas>
+</div>
+</div>
+
+<script>
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+let drawing=false,tool="pen",last=null;
+let boards=[];
+let current=0;
+
+function saveBoard(){
+ if(boards[current]){
+  boards[current].image=canvas.toDataURL();
+  boards[current].width=canvas.width;
+  boards[current].height=canvas.height;
+ }
+}
+
+function loadBoard(index){
+ saveBoard();
+ current=index;
+ const b=boards[index];
+ canvas.width=b.width;
+ canvas.height=b.height;
+ const img=new Image();
+ img.onload=()=>ctx.drawImage(img,0,0);
+ img.src=b.image;
+ renderTabs();
+ document.getElementById("width").value=b.width;
+ document.getElementById("height").value=b.height;
+}
+
+function renderTabs(){
+ const area=document.getElementById("boards");
+ area.innerHTML="";
+ boards.forEach((b,i)=>{
+  const btn=document.createElement("button");
+  btn.className="board-tab"+(i===current?" active":"");
+  btn.textContent=b.name;
+  btn.onclick=()=>loadBoard(i);
+  area.appendChild(btn);
+ });
+}
+
+function addBoard(){
+ saveBoard();
+ boards.push({
+  name:"تخته "+(boards.length+1),
+  width:1200,
+  height:700,
+  image:""
+ });
+ current=boards.length-1;
+ canvas.width=1200;
+ canvas.height=700;
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ renderTabs();
+ document.getElementById("width").value=1200;
+ document.getElementById("height").value=700;
+ saveBoard();
+}
+
+function position(e){
+ const r=canvas.getBoundingClientRect();
+ return {
+  x:(e.clientX-r.left)*canvas.width/r.width,
+  y:(e.clientY-r.top)*canvas.height/r.height
+ };
+}
+
+canvas.addEventListener("pointerdown",e=>{
+ drawing=true;
+ canvas.setPointerCapture(e.pointerId);
+ last=position(e);
+ ctx.beginPath();
+ ctx.moveTo(last.x,last.y);
+});
+
+canvas.addEventListener("pointermove",e=>{
+ if(!drawing)return;
+ const p=position(e);
+ ctx.lineCap="round";
+ ctx.lineJoin="round";
+ ctx.lineWidth=document.getElementById("size").value;
+ ctx.strokeStyle=tool==="eraser"?"white":document.getElementById("color").value;
+ ctx.lineTo(p.x,p.y);
+ ctx.stroke();
+ last=p;
+});
+[function stopDrawing(){
+ if(drawing){drawing=false;saveBoard();}
+}
+canvas.addEventListener("pointerup",stopDrawing);
+canvas.addEventListener("pointercancel",stopDrawing);
+canvas.addEventListener("lostpointercapture",stopDrawing);
+
+document.getElementById("pen").onclick=()=>{
+ tool="pen";
+ document.getElementById("pen").classList.add("active");
+ document.getElementById("eraser").classList.remove("active");
+};
+document.getElementById("eraser").onclick=()=>{
+ tool="eraser";
+ document.getElementById("eraser").classList.add("active");
+ document.getElementById("pen").classList.remove("active");
+};
+
+document.getElementById("size").oninput=e=>{
+ document.getElementById("sizeValue").textContent=e.target.value;
+};
+
+document.getElementById("clear").onclick=()=>{
+ if(confirm("تمام نوشته‌های این تخته پاک شوند؟")){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  saveBoard();
+ }
+};
+
+document.getElementById("resize").onclick=()=>{
+ const w=Number(document.getElementById("width").value);
+ const h=Number(document.getElementById("height").value);
+ if(w<300w>3000h<300||h>2000){
+  alert("اندازه واردشده معتبر نیست.");
+  return;
+ }
+ saveBoard();
+ const old=new Image();
+ old.onload=()=>{
+  canvas.width=w;
+  canvas.height=h;
+  ctx.drawImage(old,0,0);
+  saveBoard();
+ };
+ old.src=boards[current].image;
+};
+
+document.getElementById("addBoard").onclick=addBoard;
+
+addBoard();
+</script>
+</body>
+</html>
